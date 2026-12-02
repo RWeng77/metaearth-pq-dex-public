@@ -6,6 +6,8 @@ fee and nothing more: it cannot change a single field of what the account owner 
 
 Entry for MetaEarth Hackathon 2026, track **On-chain Finance & Trading**.
 
+繁體中文版：[README.zh-TW.md](README.zh-TW.md)
+
 > Status: deployed on the **ME testnet** (`mechain_400-1`) on 2026-12-01. Contract
 > addresses and transactions are listed under "Execution records". All tests pass on a
 > local single-node ME Hub chain built from the official source.
