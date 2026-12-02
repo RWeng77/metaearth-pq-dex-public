@@ -213,8 +213,12 @@ state before and after.
   and cannot be retrieved.
 - Neither cryptographic library has had a third-party audit, the browser library is not
   hardened against side channels, and the contract is unaudited. Test assets only.
-- The web app currently uses an in-page test wallet whose mnemonic is stored unencrypted
-  in the browser. Integration with the Meta Earth Wallet extension is not done.
+- The ordinary wallet can be the official Meta Earth Wallet extension (testnet only; the
+  extension must be switched to "Meta Earth Testnet") or an in-page test wallet whose
+  mnemonic is stored unencrypted in the browser. The extension's page API is undocumented;
+  the integration was written against version 3.5.10. The three attack demonstrations need
+  the test wallet, because the extension simulates every transaction and will not send one
+  that is bound to fail.
 
 ## Toolchain notes
 

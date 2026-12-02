@@ -70,6 +70,17 @@
 | 重播舊授權 | 把已經成交的換幣原封不動再送一次 | `nonce mismatch` | [34E84BCD…](https://www.explorer-testnet.me/zh-TW/transactions/34E84BCDCF1D5270AB23BA9CDC627400ED412DCCBF0DE4444930C796B8047E89?netType=hub) |
 | 過期授權 | 送出期限已過的授權 | `authorization expired` | [A316BD09…](https://www.explorer-testnet.me/zh-TW/transactions/A316BD091704BB1D40B98A8D6E225513BFB73231989E06FD4453F9E16593E18E?netType=hub) |
 
+## 功能七：透過官方 Meta Earth Wallet 操作
+
+2026-12-02 用官方 Meta Earth Wallet 瀏覽器擴充功能（3.5.10 版）連接作品頁面，由錢包簽署並送出下面四筆交易。交易連結會顯示個人錢包地址，所以不放在公開倉庫，隨提交資料另外提供給評審。送出的地址是一個通過 ME ID 驗證的錢包。換幣和提領的授權仍然是後量子簽章，官方錢包只負責付手續費和送出。
+
+| 紀錄 | gas | 交易 |
+|---|---|---|
+| 註冊公鑰 | 436,327 | 提交資料另附 |
+| 存入 0.05 MEC | 220,852 | 提交資料另附 |
+| 換幣 0.02 MEC | 563,833 | 提交資料另附 |
+| 提領 0.01 DEMO | 631,884 | 提交資料另附 |
+
 ## 對照基準
 
 為了說明後量子簽章的成本，同一次執行也記錄了一筆一般的 MEC 轉帳。

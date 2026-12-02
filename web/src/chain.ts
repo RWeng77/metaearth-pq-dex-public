@@ -11,6 +11,7 @@ import {
 } from '@shared/auth-encoding.ts';
 import { MeClient } from '@shared/me-client.ts';
 import type { Network } from './config.ts';
+import { executeWithMeWallet } from './mewallet.ts';
 
 export interface AccountState {
   registered: boolean;
@@ -34,18 +35,47 @@ export interface TxResult {
 
 const jsonBase64 = (value: unknown): string => btoa(JSON.stringify(value));
 
+type Coins = { denom: string; amount: string }[];
+
+/** Stands in for a signer when the Meta Earth Wallet extension does the signing. */
+const NO_SIGNER: OfflineSigner = {
+  getAccounts: async () => [],
+  signDirect: async () => {
+    throw new Error('這個錢包不在頁面內簽署');
+  },
+};
+
 export class Dex {
   private constructor(
     readonly network: Network,
     readonly client: MeClient,
     readonly sender: string,
+    /** True when transactions go through the Meta Earth Wallet extension instead of the in-page test wallet. */
+    readonly viaMeWallet: boolean,
   ) {}
 
-  static async connect(network: Network, signer: OfflineSigner, sender: string): Promise<Dex> {
-    const client = await MeClient.connectMe(network.rpc, signer, { gasPrice: GasPrice.fromString(network.gasPrice) });
+  /** `signer` is the in-page test wallet; pass null to submit through the Meta Earth Wallet extension. */
+  static async connect(network: Network, signer: OfflineSigner | null, sender: string): Promise<Dex> {
+    const client = await MeClient.connectMe(network.rpc, signer ?? NO_SIGNER, { gasPrice: GasPrice.fromString(network.gasPrice) });
     const chainId = await client.getChainId();
     if (chainId !== network.chainId) throw new Error(`節點回報的鏈是 ${chainId}，不是 ${network.chainId}`);
-    return new Dex(network, client, sender);
+    return new Dex(network, client, sender, signer === null);
+  }
+
+  /** Executes one contract message from the ordinary wallet, whichever kind it is. */
+  private async execute(contract: string, message: object, funds: Coins = []): Promise<TxResult> {
+    if (!this.viaMeWallet) return this.client.execute(this.sender, contract, message, 'auto', '', funds);
+    const hash = await executeWithMeWallet(this.sender, contract, message, funds);
+    // The wallet broadcasts on its own; wait for the transaction to show up on this chain.
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const tx = await this.client.getTx(hash).catch(() => null);
+      if (tx) {
+        if (tx.code !== 0) throw new Error(`Error when broadcasting tx ${hash} at height ${tx.height}. Code: ${tx.code}; Raw log: ${tx.rawLog}`);
+        return { transactionHash: hash, gasUsed: tx.gasUsed, height: tx.height };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    throw new Error(`錢包回報已送出 ${hash}，但在${this.network.label}上找不到這筆交易。請確認 Meta Earth Wallet 的網路切到了${this.network.label}`);
   }
 
   // ---- queries
@@ -81,22 +111,17 @@ export class Dex {
   // ---- transactions that need no post-quantum signature
 
   register(publicKey: Uint8Array): Promise<TxResult> {
-    return this.client.execute(this.sender, this.network.dex, { register: { public_key: toBase64(publicKey) } }, 'auto');
+    return this.execute(this.network.dex, { register: { public_key: toBase64(publicKey) } });
   }
 
   depositMec(accountId: string, amount: bigint): Promise<TxResult> {
-    return this.client.execute(this.sender, this.network.dex, { deposit_mec: { account_id: accountId } }, 'auto', '', [
-      { denom: 'umec', amount: amount.toString() },
-    ]);
+    return this.execute(this.network.dex, { deposit_mec: { account_id: accountId } }, [{ denom: 'umec', amount: amount.toString() }]);
   }
 
   depositDemo(accountId: string, amount: bigint): Promise<TxResult> {
-    return this.client.execute(
-      this.sender,
-      this.network.demoToken,
-      { send: { contract: this.network.dex, amount: amount.toString(), msg: jsonBase64({ deposit: { account_id: accountId } }) } },
-      'auto',
-    );
+    return this.execute(this.network.demoToken, {
+      send: { contract: this.network.dex, amount: amount.toString(), msg: jsonBase64({ deposit: { account_id: accountId } }) },
+    });
   }
 
   // ---- post-quantum authorizations
@@ -119,7 +144,7 @@ export class Dex {
 
   /** Relays a signed authorization. The wallet only pays the fee; it cannot alter the message. */
   submit(message: SignedSwap | SignedWithdraw): Promise<TxResult> {
-    return this.client.execute(this.sender, this.network.dex, message, 'auto');
+    return this.execute(this.network.dex, message);
   }
 
   /**
@@ -127,6 +152,8 @@ export class Dex {
    * refuse still reaches the chain and fails there, on the record.
    */
   submitWithoutSimulation(message: object): Promise<TxResult> {
+    // The extension simulates every transaction before sending, so it cannot send one that is bound to fail.
+    if (this.viaMeWallet) return Promise.reject(new Error('攻擊示範要用頁面內的測試錢包送出'));
     const fee = calculateFee(1_500_000, GasPrice.fromString(this.network.gasPrice));
     return this.client.execute(this.sender, this.network.dex, message, fee);
   }
@@ -164,6 +191,7 @@ const EXPLANATIONS: [RegExp, string][] = [
   [/pool is not active/, '換幣池尚未注入流動性'],
   [/amount must not be zero/, '數量不可為零，或換出的數量太小'],
   [/insufficient funds/, '一般錢包餘額不足以支付'],
+  [/out of gas/, '手續費設定的 gas 不夠，交易在鏈上中途停止'],
   [/account .* not found/, '一般錢包在這條鏈上還沒有任何資產，付不了手續費。請先讓這個地址收到一些 MEC'],
 ];
 

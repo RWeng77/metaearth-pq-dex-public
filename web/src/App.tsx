@@ -17,6 +17,7 @@ import {
   type UnlockedKey,
 } from './pqkey.ts';
 import { formatShort, formatUnits, parseUnits } from './units.ts';
+import { connectMeWallet, disconnectMeWallet, meWalletInstalled } from './mewallet.ts';
 import { createTestWallet, forgetTestWallet, importTestWallet, loadTestWallet, type TestWallet } from './wallet.ts';
 
 const ASSET_NAME: Record<number, string> = { [ASSET_MEC]: 'MEC', [ASSET_DEMO]: 'DEMO' };
@@ -118,6 +119,8 @@ function samplePreview(network: Network): SignedPreview {
 export function App() {
   const [network, setNetwork] = useState<Network | undefined>(networks[0]);
   const [wallet, setWallet] = useState<TestWallet | null>(null);
+  /** Address granted by the Meta Earth Wallet extension, when the user chose it over the test wallet. */
+  const [meAddress, setMeAddress] = useState<string | null>(null);
   const [dex, setDex] = useState<Dex | null>(null);
   const [stored, setStored] = useState<StoredKey | null>(() => loadStoredKey());
   const [unlocked, setUnlocked] = useState<UnlockedKey | null>(null);
@@ -139,17 +142,21 @@ export function App() {
     loadTestWallet().then(setWallet);
   }, []);
 
+  // The extension only knows ME's public networks, so it is offered on the testnet only.
+  const viaMe = Boolean(meAddress && network?.key === 'testnet');
+  const payer = viaMe ? meAddress : (wallet?.address ?? null);
+
   useEffect(() => {
     setDex(null);
-    if (!network || !wallet) return;
+    if (!network || !payer) return;
     let cancelled = false;
-    Dex.connect(network, wallet.signer, wallet.address)
+    Dex.connect(network, viaMe ? null : wallet!.signer, payer)
       .then((connected) => !cancelled && setDex(connected))
       .catch((error) => addLog({ outcome: 'error', title: '連不上鏈', detail: String(error) }));
     return () => {
       cancelled = true;
     };
-  }, [network, wallet, addLog]);
+  }, [network, wallet, payer, viaMe, addLog]);
 
   const accountId = stored?.accountId;
   const refresh = useCallback(async () => {
@@ -205,14 +212,14 @@ export function App() {
   }
 
   // Setup is three steps in order; the first unfinished one is the current step.
-  const stepsDone = [Boolean(wallet), Boolean(unlocked && stored?.backedUp), Boolean(account?.registered)];
+  const stepsDone = [Boolean(payer), Boolean(unlocked && stored?.backedUp), Boolean(account?.registered)];
   const currentStep = stepsDone.indexOf(false) + 1; // 0 when all three are done
   const keyHint = !stored
     ? '下一步：在左邊設定密碼並產生後量子金鑰。'
     : !stored.backedUp
       ? '下一步：在左邊按「下載備份檔」。'
       : '下一步：在左邊輸入密碼，解鎖金鑰。';
-  const nextHint = ['', '下一步：在左邊建立一般錢包。', keyHint, '下一步：在左邊按「註冊公鑰」。'][currentStep];
+  const nextHint = ['', '下一步：在左邊連接或建立一般錢包。', keyHint, '下一步：在左邊按「註冊公鑰」。'][currentStep];
   const ready = Boolean(dex && currentStep === 0);
   const locked = !ready || Boolean(busy);
 
@@ -258,7 +265,7 @@ export function App() {
       ],
       stoppedAt: 3,
       button: '送出竄改過的換幣',
-      disabled: locked,
+      disabled: locked || viaMe,
       action: async () => {
         const signed = await buildSwap(ASSET_MEC, '0.01', '1');
         return dex!.submitWithoutSimulation({ swap: { ...signed.swap, auth: { ...signed.swap.auth, offer_amount: parseUnits('1').toString() } } });
@@ -275,7 +282,7 @@ export function App() {
       ],
       stoppedAt: 1,
       button: '重送上一筆換幣',
-      disabled: locked || !lastSwap,
+      disabled: locked || viaMe || !lastSwap,
       action: () => dex!.submitWithoutSimulation(lastSwap!),
     },
     {
@@ -289,7 +296,7 @@ export function App() {
       ],
       stoppedAt: 2,
       button: '送出過期的換幣',
-      disabled: locked,
+      disabled: locked || viaMe,
       action: async () => {
         const auth: SwapAuth = {
           account_id: unlocked!.accountId,
@@ -373,9 +380,19 @@ export function App() {
               <div className="work__setup">
                 <Setup n={1} title="一般錢包" note="付手續費、送出交易" done={stepsDone[0]} current={currentStep === 1}>
                   <WalletStep
-                    wallet={wallet}
+                    address={payer}
+                    viaMe={viaMe}
                     balance={walletBalance}
                     network={network}
+                    onConnectMe={async () => {
+                      setMeAddress(await connectMeWallet());
+                      setWalletBalance(null);
+                    }}
+                    onDisconnectMe={() => {
+                      void disconnectMeWallet();
+                      setMeAddress(null);
+                      setWalletBalance(null);
+                    }}
                     onCreate={async () => setWallet(await createTestWallet())}
                     onImport={async (mnemonic) => setWallet(await importTestWallet(mnemonic))}
                     onForget={() => {
@@ -383,7 +400,7 @@ export function App() {
                       setWallet(null);
                       setWalletBalance(null);
                     }}
-                    onError={(detail) => addLog({ outcome: 'error', title: '測試錢包', detail })}
+                    onError={(detail) => addLog({ outcome: 'error', title: '一般錢包', detail })}
                   />
                 </Setup>
                 <Setup n={2} title="後量子金鑰" note="在這個瀏覽器產生並加密" done={stepsDone[1]} current={currentStep === 2}>
@@ -431,7 +448,7 @@ export function App() {
                   locked={locked}
                   ready={ready}
                   nextHint={nextHint}
-                  defaultRecipient={wallet?.address ?? ''}
+                  defaultRecipient={payer ?? ''}
                   onSwap={(asset, amount, slippage) =>
                     run(`換幣：付出 ${amount} ${ASSET_NAME[asset]}`, async () => {
                       const signed = await buildSwap(asset, amount, slippage);
@@ -538,7 +555,13 @@ export function App() {
                           )}
                         </div>
                       ) : (
-                        <p className="verdict">{attack.kind === 'replay' && !lastSwap ? '先在上面成功換幣一次。' : '還沒試過。按下去會送出一筆真的交易。'}</p>
+                        <p className="verdict">
+                          {viaMe
+                            ? 'Meta Earth Wallet 會先模擬交易，注定失敗的交易它不會送出。要實際送出攻擊，請在第 1 步改用測試錢包。'
+                            : attack.kind === 'replay' && !lastSwap
+                              ? '先在上面成功換幣一次。'
+                              : '還沒試過。按下去會送出一筆真的交易。'}
+                        </p>
                       )}
                       <button className="btn btn--secondary" disabled={attack.disabled} onClick={() => run(attack.title, attack.action, attack.kind)}>
                         {attack.button}
@@ -751,9 +774,12 @@ function AssetSelect(props: { value: number; onChange: (asset: number) => void }
 }
 
 function WalletStep(props: {
-  wallet: TestWallet | null;
+  address: string | null;
+  viaMe: boolean;
   balance: { mec: string; demo: string } | null;
   network: Network;
+  onConnectMe: () => Promise<void>;
+  onDisconnectMe: () => void;
   onCreate: () => Promise<void>;
   onImport: (mnemonic: string) => Promise<void>;
   onForget: () => void;
@@ -762,12 +788,37 @@ function WalletStep(props: {
   const [mnemonic, setMnemonic] = useState('');
   const [copied, setCopied] = useState(false);
   const guard = (action: () => Promise<void>) => action().catch((error) => props.onError(String(error.message ?? error)));
+  const onTestnet = props.network.key === 'testnet';
+  // The extension injects its API a moment after the page loads, so keep looking for a while.
+  const [meInstalled, setMeInstalled] = useState(meWalletInstalled);
+  useEffect(() => {
+    if (meInstalled) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (meWalletInstalled()) setMeInstalled(true);
+      if (meWalletInstalled() || tries >= 20) clearInterval(timer);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [meInstalled]);
 
-  if (!props.wallet) {
+  if (!props.address) {
     return (
       <>
-        <p className="text">這是存在瀏覽器裡的測試錢包，助記詞沒有加密，只能放測試資產。</p>
-        <button className="btn btn--primary" onClick={() => guard(props.onCreate)}>
+        {onTestnet && (
+          <>
+            <p className="text">
+              {meInstalled
+                ? '用官方的 Meta Earth Wallet 付手續費，每筆交易都會跳出錢包視窗讓你確認。錢包預設在主網，請先在錢包裡切換到 Meta Earth Testnet，否則確認鍵會按不下去。'
+                : '這個瀏覽器沒有偵測到 Meta Earth Wallet 擴充功能。安裝後重新整理，或改用下面的測試錢包。'}
+            </p>
+            <button className="btn btn--primary" disabled={!meInstalled} onClick={() => guard(props.onConnectMe)}>
+              連接 Meta Earth Wallet
+            </button>
+          </>
+        )}
+        <p className="text">{onTestnet ? '或者用' : '這是'}存在瀏覽器裡的測試錢包，助記詞沒有加密，只能放測試資產。</p>
+        <button className={onTestnet ? 'btn btn--secondary' : 'btn btn--primary'} onClick={() => guard(props.onCreate)}>
           建立測試錢包
         </button>
         <details className="more">
@@ -784,7 +835,8 @@ function WalletStep(props: {
   }
   return (
     <>
-      <p className="mono address">{props.wallet.address}</p>
+      <p className="label">{props.viaMe ? 'Meta Earth Wallet（官方擴充功能）' : '頁面內的測試錢包'}</p>
+      <p className="mono address">{props.address}</p>
       <p className="text">
         {props.balance ? formatUnits(props.balance.mec) : '…'} MEC、{props.balance ? formatUnits(props.balance.demo) : '…'} DEMO
       </p>
@@ -792,26 +844,41 @@ function WalletStep(props: {
         <button
           className="btn btn--secondary"
           onClick={async () => {
-            await navigator.clipboard.writeText(props.wallet!.address);
+            await navigator.clipboard.writeText(props.address!);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
         >
           {copied ? '已複製地址' : '複製地址'}
         </button>
-        {props.network.key === 'testnet' && (
+        {onTestnet && (
           <a className="btn btn--secondary" href="https://www.mec.me/zh-TW/faucet" target="_blank" rel="noreferrer">
             領測試 MEC
           </a>
         )}
       </div>
-      <details className="more">
-        <summary>移除測試錢包</summary>
-        <p className="text">錢包裡剩下的測試資產會拿不回來。後量子帳號裡的資產不受影響。</p>
-        <button className="btn btn--secondary" onClick={props.onForget}>
-          移除這個錢包
+      {!props.viaMe && onTestnet && meInstalled && (
+        <button className="btn btn--secondary" onClick={() => guard(props.onConnectMe)}>
+          改用 Meta Earth Wallet
         </button>
-      </details>
+      )}
+      {props.viaMe ? (
+        <details className="more">
+          <summary>改用測試錢包</summary>
+          <p className="text">中斷和 Meta Earth Wallet 的連線。後量子帳號裡的資產不受影響。</p>
+          <button className="btn btn--secondary" onClick={props.onDisconnectMe}>
+            中斷連線
+          </button>
+        </details>
+      ) : (
+        <details className="more">
+          <summary>移除測試錢包</summary>
+          <p className="text">錢包裡剩下的測試資產會拿不回來。後量子帳號裡的資產不受影響。</p>
+          <button className="btn btn--secondary" onClick={props.onForget}>
+            移除這個錢包
+          </button>
+        </details>
+      )}
     </>
   );
 }
