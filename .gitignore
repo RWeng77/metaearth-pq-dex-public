@@ -1,0 +1,11 @@
+node_modules/
+target/
+.cache/
+.toolchain/
+artifacts/
+*.wasm
+.env
+.env.*
+# Addresses from throwaway local-chain deployments
+deployments/mechain_2401-1.json
+web/dist/

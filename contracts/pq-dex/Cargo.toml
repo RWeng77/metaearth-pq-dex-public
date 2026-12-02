@@ -1,0 +1,35 @@
+[package]
+name = "pq-dex"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+debug = false
+rpath = false
+lto = true
+debug-assertions = false
+codegen-units = 1
+panic = "abort"
+incremental = false
+overflow-checks = true
+
+[dependencies]
+# The chain runs wasmvm 1.4.1. Use the 1.5 line (no cosmwasm_1_5 features enabled) because
+# 1.5.4 fixed a deallocation size mismatch (CosmWasm #2062) that 1.4.x still has.
+cosmwasm-std = "~1.5.11"
+cw-storage-plus = "~1.2.0"
+serde = { version = "1", default-features = false, features = ["derive"] }
+thiserror = "1"
+sha2 = { version = "0.10", default-features = false }
+# No RNG feature, so nothing pulls in getrandom. The contract only verifies;
+# the signing half of the crate is used by unit tests alone.
+fips204 = { version = "=0.4.6", default-features = false, features = ["ml-dsa-44"] }
+
+[features]
+# Lets another contract depend on this crate without pulling in its entry points.
+library = []

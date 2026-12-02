@@ -1,0 +1,102 @@
+{
+  "chainId": "mechain_400-1",
+  "contract": "me1gmhn0khnktcfryk7rwdg8flz0g24nlc9rsr3pvfwuudamqctgu8qtcx8ke",
+  "demoToken": "me1w0fvamykx7v2e6n5x0e2s39m0jz3krejjkpmgc3tmnqdf8p9fy5stz8nk5",
+  "accountId": "5xNcfFFE+rsJX67qFo6tvksIflyI9LSe4A4yqpQWpf8=",
+  "recordedAt": "2026-12-01T08:14:34.818Z",
+  "transactions": [
+    {
+      "what": "bank transfer (baseline)",
+      "outcome": "succeeded",
+      "transactionHash": "5B3B1A0226C0A615F02FC1569752B2D8B25A7C51F6974C03369502B5667AD7E0",
+      "height": 5611859,
+      "gasUsed": "104057",
+      "txBytes": 306,
+      "secondsToConfirm": 4.2
+    },
+    {
+      "what": "register public key",
+      "outcome": "succeeded",
+      "transactionHash": "B57478EDE9CC98EA32CBA7E79FBEDA94B7140D08BF5A42B25D2EFC84F7B58260",
+      "height": 5611860,
+      "gasUsed": "404919",
+      "txBytes": 2109,
+      "secondsToConfirm": 4.7
+    },
+    {
+      "what": "deposit MEC",
+      "outcome": "succeeded",
+      "transactionHash": "8D7C2768A48BD68112E8786580DD3B8E62E2742C596B3B111E66716C9FF71F18",
+      "height": 5611861,
+      "gasUsed": "199343",
+      "txBytes": 420,
+      "secondsToConfirm": 4.2
+    },
+    {
+      "what": "deposit DEMO",
+      "outcome": "succeeded",
+      "transactionHash": "82A76E024C90F41CBED3E8BDBCB215CC6121E84E40F47C7E74C9FAF695D5E8B9",
+      "height": 5611862,
+      "gasUsed": "275253",
+      "txBytes": 540,
+      "secondsToConfirm": 5.3
+    },
+    {
+      "what": "swap (signed)",
+      "outcome": "succeeded",
+      "transactionHash": "EEF3FCB33B6AFC07D15A130923466813A6A4C8CF92A60354BF9ED23D903CEA95",
+      "height": 5611863,
+      "gasUsed": "542391",
+      "txBytes": 3746,
+      "secondsToConfirm": 4.2
+    },
+    {
+      "what": "withdraw MEC (signed)",
+      "outcome": "succeeded",
+      "transactionHash": "652462A699A0C1C2E0118FA22B1E147C10AFBD7E92AEA53D353DB8D925E5A584",
+      "height": 5611864,
+      "gasUsed": "547032",
+      "txBytes": 3770,
+      "secondsToConfirm": 4.8
+    },
+    {
+      "what": "withdraw DEMO (signed)",
+      "outcome": "succeeded",
+      "transactionHash": "90AD4A53DF3DF8E5EC3B9D9C7279DA1ED4723224351752DC2976D70C8E87313A",
+      "height": 5611865,
+      "gasUsed": "610552",
+      "txBytes": 3770,
+      "secondsToConfirm": 4.7
+    },
+    {
+      "what": "tampered swap (amount raised after signing)",
+      "outcome": "rejected by the contract",
+      "transactionHash": "144300A459DAE440B6FF761E6F6039637034098D08C2862E62FBD11EF565F94B",
+      "height": 5611866,
+      "gasUsed": "518514",
+      "txBytes": 3740,
+      "secondsToConfirm": 0,
+      "error": "signature verification failed"
+    },
+    {
+      "what": "replayed swap (already executed)",
+      "outcome": "rejected by the contract",
+      "transactionHash": "34E84BCDCF1D5270AB23BA9CDC627400ED412DCCBF0DE4444930C796B8047E89",
+      "height": 5611867,
+      "gasUsed": "512427",
+      "txBytes": 3746,
+      "secondsToConfirm": 0,
+      "error": "nonce mismatch"
+    },
+    {
+      "what": "expired swap",
+      "outcome": "rejected by the contract",
+      "transactionHash": "A316BD091704BB1D40B98A8D6E225513BFB73231989E06FD4453F9E16593E18E",
+      "height": 5611868,
+      "gasUsed": "511754",
+      "txBytes": 3739,
+      "secondsToConfirm": 0,
+      "error": "authorization expired"
+    }
+  ]
+}

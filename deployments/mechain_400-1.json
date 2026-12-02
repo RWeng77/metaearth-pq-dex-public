@@ -1,0 +1,34 @@
+{
+  "chainId": "mechain_400-1",
+  "deployer": "me1dxe43skrjz36dz2nledc7n3v8jqzux0ktesdqp",
+  "demoCodeId": 59,
+  "demoToken": "me1w0fvamykx7v2e6n5x0e2s39m0jz3krejjkpmgc3tmnqdf8p9fy5stz8nk5",
+  "dexCodeId": 60,
+  "dex": "me1gmhn0khnktcfryk7rwdg8flz0g24nlc9rsr3pvfwuudamqctgu8qtcx8ke",
+  "dexWasmSha256": "12ac2406dd3f48207d23d06a00fe4e8bf8a77dd825e539b66cdab2af22c508b8",
+  "dexWasmBytes": 270166,
+  "poolMec": "100000000",
+  "poolDemo": "100000000",
+  "gas": {
+    "uploadDemo": {
+      "gasUsed": "11767293",
+      "transactionHash": "51328C2CBA359E3C7714E89B240E5EC1E8E188709611B87BEABB1C7EE9CF678A"
+    },
+    "instantiateDemo": {
+      "gasUsed": "221768",
+      "transactionHash": "45AC3D05953B76FF90D9F863ED2CD08899BA521B13D04B9F4036900CC22F11B2"
+    },
+    "uploadDex": {
+      "gasUsed": "10593388",
+      "transactionHash": "A595174E761586075034B04576DFCCBE1EEEA210B781D3C338751A294AF68FCC"
+    },
+    "instantiateDex": {
+      "gasUsed": "207232",
+      "transactionHash": "74F305AF213878475739DDFB77E5AFBFA612C71651C286E7B1AB14E33C098C7F"
+    },
+    "seedPool": {
+      "gasUsed": "364553",
+      "transactionHash": "01D8B5672553F72AC03A0749738942383382E599A3AD7B44357C177D14B14B77"
+    }
+  }
+}
